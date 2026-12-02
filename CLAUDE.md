@@ -41,11 +41,11 @@ Verify a generated package locally with `choco pack` in its folder.
 
 ## CI
 
-Three workflows, no direct pushes to `master`:
+Three workflows, no direct pushes to `main`:
 
 - `update.yml` (manual only; the daily cron is commented out, so the 5.22 test is not overtaken by 5.25): runs the updater, which only writes nuspec/ps1 and packs. If files changed it commits to `auto/update-<date>`, pushes, opens a PR and enables auto-merge (squash). It uses the `UPDATER_TOKEN` secret: pushes with `GITHUB_TOKEN` would not trigger `ci.yml` or auto-merge.
-- `ci.yml` (PRs and pushes to `master`): the job `validate` builds, runs tests, and for each changed package runs `choco pack`, parses the install script and checks that the MSI's SHA256 matches `$checksum32`. Make `validate` a required status check on `master`, otherwise auto-merge merges immediately.
-- `publish.yml` (push to `master` touching `ncrunch-*/**`, or manual `workflow_dispatch`): for each nuspec changed since `base` (default `HEAD~1`), skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`. To publish versions that were merged earlier, run it manually with `base` set to the commit before their merge. Pushes are live: check the diff before running it.
+- `ci.yml` (PRs and pushes to `main`): the job `validate` builds, runs tests, and for each changed package runs `choco pack`, parses the install script and checks that the MSI's SHA256 matches `$checksum32`. Make `validate` a required status check on `main`, otherwise auto-merge merges immediately.
+- `publish.yml` (push to `main` touching `ncrunch-*/**`, or manual `workflow_dispatch`): for each nuspec changed since `base` (default `HEAD~1`), skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`. To publish versions that were merged earlier, run it manually with `base` set to the commit before their merge. Pushes are live: check the diff before running it.
 
 ## Language
 
