@@ -6,6 +6,11 @@ on:
   # schedule:
   #   - cron: '30 5 * * *'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'NCrunch-Version (Major.Minor, z.B. 5.23). Leer = neueste Version von der Startseite.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -29,12 +34,24 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Run updater
-        run: dotnet run --project updater/updater.csproj
+        shell: pwsh
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:VERSION) {
+            Write-Host "Erzwungene Version: $env:VERSION"
+            dotnet run --project updater/updater.csproj -- --version $env:VERSION
+          } else {
+            dotnet run --project updater/updater.csproj
+          }
 
       - name: Create pull request with auto-merge
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.UPDATER_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          VERSION: ${{ github.event.inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $paths = @('ncrunch-*/*.nuspec', 'ncrunch-*/tools/chocolateyInstall.ps1')
@@ -46,6 +63,7 @@ jobs:
 
           $date = Get-Date -Format 'yyyy-MM-dd'
           $branch = "auto/update-$date"
+          $title = if ($env:VERSION) { "NCrunch $env:VERSION packages" } else { "chocolatey Package Update $date" }
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -59,8 +77,14 @@ jobs:
           $open = gh pr list --head $branch --state open --json number --jq '.[].number'
           if (-not $open) {
             gh pr create --base main --head $branch `
-              --title "chocolatey Package Update $date" `
-              --body "Automatisch erzeugt vom Update-Workflow. Auto-Merge aktiv: wird nach grüner CI gemergt und danach von publish.yml veröffentlicht."
+              --title $title `
+              --body "Automatisch erzeugt vom Update-Workflow ($env:EVENT). Nach grüner CI wird publish.yml beim Merge ausgelöst."
           }
 
-          gh pr merge $branch --auto --squash --delete-branch
+          # Auto-Merge nur für den geplanten Lauf. Bei manuellen Läufen bleibt der PR offen:
+          # Merge und damit Publish sind eine bewusste Entscheidung.
+          if ($env:EVENT -eq 'schedule') {
+            gh pr merge $branch --auto --squash --delete-branch
+          } else {
+            Write-Host "Manueller Lauf: PR $branch bleibt offen. Merge und Publish manuell auslösen."
+          }
