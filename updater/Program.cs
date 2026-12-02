@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -80,7 +80,7 @@ namespace updater
                     {
                         client.CachedDownloadFile(downloadLink, targetPath);
                     }
-                    catch (WebException ex)
+                    catch (HttpRequestException ex)
                     {
                         // Teilweise geschriebene Datei entfernen, sonst gilt sie beim nächsten Lauf als Cache.
                         if (File.Exists(targetPath))
