@@ -16,15 +16,15 @@ dotnet test updater.tests/updater.tests.csproj
 dotnet test updater.tests/updater.tests.csproj --filter "FullyQualifiedName~GetUrlTest2012"
 ```
 
-Run the updater (this hits ncrunch.net, downloads MSIs into `Local.Cache/`, runs `choco pack` and `choco push`, and `git add`s changed files; it does not commit):
+Run the updater (this hits ncrunch.net, downloads MSIs into `Local.Cache/`, and runs `choco pack`; it does not push or commit):
 
 ```powershell
 dotnet run --project updater/updater.csproj
 ```
 
-Pushing requires a Chocolatey API key (`choco apikey --key ... --source https://push.chocolatey.org/`) and the `choco` CLI on PATH. Do not run the updater casually: a successful run publishes packages.
+Publishing happens only in CI (`publish.yml`, after merge). Do not push packages from a local machine.
 
-Verify a generated package's install script locally with `choco pack` in the package folder, not by pushing.
+Verify a generated package locally with `choco pack` in its folder.
 
 ## Architecture
 
@@ -33,8 +33,7 @@ Verify a generated package's install script locally with `choco pack` in the pac
   2. For each `NCrunchProgram` (the GridNodeServer, Console, and VS 2010–2026 entries; the VS list is built by `NCrunchProgram.CreateVsProgram`), request `/download/getMsi?version=…&vs=…` and extract the MSI file name (`GetDownloadLink`). The site links to `/download/start?file=NCrunch_<name>_<v>.msi`, which redirects to the S3 bucket; the S3 URL is built from the file name.
   3. Download the MSI into `Local.Cache/` and compute its SHA256 (`FileHelper`).
   4. `WritePackage` writes `<pkg>/<pkg>.nuspec` and `<pkg>/tools/chocolateyInstall.ps1` into the repo, then checks `git status` on those files. If nothing changed, it stops for that package.
-  5. `PackPackage` runs `choco pack`, parses the `.nupkg` path from its output, and `PushPackage` runs `choco push`.
-  6. On success it `git add`s the nuspec and ps1 files. Committing happens in CI.
+  5. `PackPackage` runs `choco pack` and parses the `.nupkg` path from its output. Publishing is not done here.
 - **`CachedClient`** wraps `WebClient`. The homepage HTML is cached in the OS temp dir for one hour, and MSIs are cached in `Local.Cache/`. Delete these to force a refresh.
 - **Version and URL parsing** lives in static methods on `Program` (`GetLatestVersion`, `GetDownloadLink`, `GetSha256ForString`). The tests in `updater.tests` exercise these against saved HTML snippets, so when the vendor site changes its markup, update the regexes and add a snippet test.
 - **Package files are templates.** The nuspec and install script are string templates in `Program.GetNuspecContent` and `Program.GetChocolateyInstall`. Edit those, not the generated files in `ncrunch-*/`. The checked-in packages are the output of previous runs.
@@ -42,11 +41,15 @@ Verify a generated package's install script locally with `choco pack` in the pac
 
 ## CI
 
-`.github/workflows/updater.yml` runs on weekday mornings (cron) and on manual dispatch. It runs the updater twice (the second run retries), then commits "chocolatey Package Update" and pushes to `master` with the `CHOCO_API_KEY` secret. Changes to the workflow itself also trigger it.
+Three workflows, fully automatic, no direct pushes to `master`:
+
+- `update.yml` (daily cron + manual): runs the updater, which only writes nuspec/ps1 and packs. If files changed it commits to `auto/update-<date>`, pushes, opens a PR and enables auto-merge (squash). It uses the `UPDATER_TOKEN` secret: pushes with `GITHUB_TOKEN` would not trigger `ci.yml` or auto-merge.
+- `ci.yml` (PRs and pushes to `master`): the job `validate` builds, runs tests, and for each changed package runs `choco pack`, parses the install script and checks that the MSI's SHA256 matches `$checksum32`. Make `validate` a required status check on `master`, otherwise auto-merge merges immediately.
+- `publish.yml` (push to `master` touching `ncrunch-*/**`): for each nuspec changed in the last commit, skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`.
 
 ## Gotchas
 
 - `Program.GetGitBase` walks up from the working directory to find `.git` and throws if none is found. Run the updater from inside the repo.
 - Log messages and some comments are in German (`Aktuelle Version`, `Fehler`). Keep new messages consistent with that.
-- The updater pushes to the live Chocolatey feed. There is no dry-run mode; to test the scraping, use the unit tests and `curl` against ncrunch.net.
+- The updater no longer pushes. To test scraping, use the unit tests and `curl` against ncrunch.net.
 - The VS version list is hardcoded in `Program.Main`. Adding a new Visual Studio year means adding a `CreateVsProgram(year)` entry there, and the updater creates the `ncrunch-vsNNNN` folder with its nuspec and install script on its first run.
