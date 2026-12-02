@@ -362,7 +362,7 @@ Install-ChocolateyPackage @packageArgs
             if (match.Success)
                 return new Uri(match.ToString());
 
-            Logger.Error(
+            Log.Error(
                 "Cant find download-link for " + vsNameDownloadPage + " in " + homepageContent
             );
 
