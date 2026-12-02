@@ -16,16 +16,13 @@ jobs:
     runs-on: windows-latest
     
     steps:
-    - uses: actions/checkout@master
+    - uses: actions/checkout@v4
       with:
        ref: master
     - uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '11.0.x' # SDK Version to use.
         
-    - name: SetUp Git switch
-      run: |
-        git switch -c ${{ github.ref }}
         
     - name: SetUp Git remote add
       run: |
