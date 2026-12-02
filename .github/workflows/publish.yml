@@ -53,7 +53,8 @@ jobs:
             $nupkg = Get-ChildItem $dir -Filter "$id.$version.nupkg" | Select-Object -First 1
             if (-not $nupkg) { throw "Kein nupkg gefunden für $id $version" }
 
-            Write-Host "Pushing $id $version"
-            choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
-            if ($LASTEXITCODE -ne 0) { throw "choco push fehlgeschlagen: $id $version" }
+            # TEMPORÄR: Push ist auskommentiert, nur Meldung. Wieder aktivieren, wenn der Simulationslauf passt.
+            # choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+            # if ($LASTEXITCODE -ne 0) { throw "choco push fehlgeschlagen: $id $version" }
+            Write-Host "::notice::Würde pushen: $id $version ($($nupkg.FullName)) - Push deaktiviert"
           }
