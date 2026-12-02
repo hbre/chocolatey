@@ -154,7 +154,7 @@ namespace updater
             Log.Information("Pushing {0}", nupkgPath);
             var pt = ProcessHelper.Run(
                 "choco",
-                $"push {nupkgPath} --source=\"'https://push.chocolatey.org/'\"",
+                $"push {nupkgPath} --source=https://push.chocolatey.org/",
                 assertSuccess: false
             );
 
@@ -200,7 +200,9 @@ namespace updater
                 return GetGitBase(parent.FullName);
             }
 
-            return Path.Combine("/", "Users", "henning", "dev", "chocolatey");
+            throw new DirectoryNotFoundException(
+                "No .git directory found above " + Environment.CurrentDirectory
+            );
         }
 
         public static (string nuspec, string ps) WritePackage(
