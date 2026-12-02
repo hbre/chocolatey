@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Net;
+using System.Net.Http;
 using System.Web;
 using Serilog;
 
@@ -8,23 +8,23 @@ namespace updater
 {
     public class CachedClient : IDisposable
     {
-        private readonly WebClient wc;
+        private readonly HttpClient http;
 
         public CachedClient()
         {
-            wc = new WebClient();
+            http = new HttpClient();
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("chocolatey-ncrunch-updater");
+            http.DefaultRequestHeaders.Referrer = new Uri("https://www.ncrunch.net");
         }
 
         public void Dispose()
         {
-            wc.Dispose();
+            http.Dispose();
         }
 
         internal string CachedDownloadString(string ncrunchSite)
         {
-            wc.Headers.Add("Referer", ncrunchSite);
-
-            Log.Verbose("Added Referer: " + wc.Headers["Referer"]);
+            Log.Verbose("Referer: " + http.DefaultRequestHeaders.Referrer);
 
             var tmpDir = Path.GetTempPath();
             var tmpFile = Path.Combine(tmpDir, HttpUtility.UrlEncode(ncrunchSite));
@@ -38,7 +38,7 @@ namespace updater
             )
             {
                 Log.Information("Re-Download {0}", ncrunchSite);
-                var content = wc.DownloadString(ncrunchSite);
+                var content = http.GetStringAsync(ncrunchSite).GetAwaiter().GetResult();
                 File.WriteAllText(tmpFile, content);
             }
 
@@ -54,7 +54,16 @@ namespace updater
             if (!File.Exists(targetPath))
             {
                 Log.Verbose("Downloading from {0} --> {1}", downloadLink, targetPath);
-                wc.DownloadFile(downloadLink, targetPath);
+
+                using var response = http
+                    .GetAsync(downloadLink, HttpCompletionOption.ResponseHeadersRead)
+                    .GetAwaiter()
+                    .GetResult();
+                response.EnsureSuccessStatusCode();
+
+                using var source = response.Content.ReadAsStream();
+                using var target = File.Create(targetPath);
+                source.CopyTo(target);
             }
             else
             {

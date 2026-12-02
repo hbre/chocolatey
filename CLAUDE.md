@@ -30,22 +30,22 @@ Verify a generated package locally with `choco pack` in its folder.
 
 - **`updater/`** (net11.0 console app, Serilog; external processes via `ProcessHelper` on `System.Diagnostics.Process`) is the whole pipeline. `Program.Main` is one linear flow:
   1. Scrape `https://www.ncrunch.net` for the latest major.minor version (`GetLatestVersion`, two regex fallbacks).
-  2. For each `NCrunchProgram` (the GridNodeServer, Console, and VS 2010–2026 entries; the VS list is built by `NCrunchProgram.CreateVsProgram`), request `/download/getMsi?version=…&vs=…` and extract the MSI file name (`GetDownloadLink`). The site links to `/download/start?file=NCrunch_<name>_<v>.msi`, which redirects to the S3 bucket; the S3 URL is built from the file name.
+  2. For each `NCrunchProgram` (loaded from `updater/editions.json` by `EditionCatalog`: GridNodeServer, Console, and the VS entries), request `/download/getMsi?version=…&vs=…` and extract the MSI file name (`GetDownloadLink`). The site links to `/download/start?file=NCrunch_<name>_<v>.msi`, which redirects to the S3 bucket; the S3 URL is built from the file name.
   3. Download the MSI into `Local.Cache/` and compute its SHA256 (`FileHelper`).
   4. `WritePackage` writes `<pkg>/<pkg>.nuspec` and `<pkg>/tools/chocolateyInstall.ps1` into the repo, then checks `git status` on those files. If nothing changed, it stops for that package.
   5. `PackPackage` runs `choco pack` and parses the `.nupkg` path from its output. Publishing is not done here.
-- **`CachedClient`** wraps `WebClient`. The homepage HTML is cached in the OS temp dir for one hour, and MSIs are cached in `Local.Cache/`. Delete these to force a refresh.
+- **`CachedClient`** wraps `HttpClient`. The homepage HTML is cached in the OS temp dir for one hour, and MSIs are cached in `Local.Cache/`. Delete these to force a refresh.
 - **Version and URL parsing** lives in static methods on `Program` (`GetLatestVersion`, `GetDownloadLink`, `GetSha256ForString`). The tests in `updater.tests` exercise these against saved HTML snippets, so when the vendor site changes its markup, update the regexes and add a snippet test.
 - **Package files are templates.** The nuspec and install script are string templates in `Program.GetNuspecContent` and `Program.GetChocolateyInstall`. Edit those, not the generated files in `ncrunch-*/`. The checked-in packages are the output of previous runs.
 - **Tests** (`updater.tests`, xunit, net11.0) reference the `updater` project directly. `Program` and its helpers are `public` for this reason.
 
 ## CI
 
-Three workflows, fully automatic, no direct pushes to `master`:
+Three workflows, no direct pushes to `master`:
 
-- `update.yml` (daily cron + manual): runs the updater, which only writes nuspec/ps1 and packs. If files changed it commits to `auto/update-<date>`, pushes, opens a PR and enables auto-merge (squash). It uses the `UPDATER_TOKEN` secret: pushes with `GITHUB_TOKEN` would not trigger `ci.yml` or auto-merge.
+- `update.yml` (manual only; the daily cron is commented out, so the 5.22 test is not overtaken by 5.25): runs the updater, which only writes nuspec/ps1 and packs. If files changed it commits to `auto/update-<date>`, pushes, opens a PR and enables auto-merge (squash). It uses the `UPDATER_TOKEN` secret: pushes with `GITHUB_TOKEN` would not trigger `ci.yml` or auto-merge.
 - `ci.yml` (PRs and pushes to `master`): the job `validate` builds, runs tests, and for each changed package runs `choco pack`, parses the install script and checks that the MSI's SHA256 matches `$checksum32`. Make `validate` a required status check on `master`, otherwise auto-merge merges immediately.
-- `publish.yml` (push to `master` touching `ncrunch-*/**`): for each nuspec changed in the last commit, skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`.
+- `publish.yml` (push to `master` touching `ncrunch-*/**`, or manual `workflow_dispatch`): for each nuspec changed since `base` (default `HEAD~1`), skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`. To publish versions that were merged earlier, run it manually with `base` set to the commit before their merge. Pushes are live: check the diff before running it.
 
 ## Language
 
@@ -56,4 +56,4 @@ Three workflows, fully automatic, no direct pushes to `master`:
 
 - `Program.GetGitBase` walks up from the working directory to find `.git` and throws if none is found. Run the updater from inside the repo.
 - The updater no longer pushes. To test scraping, use the unit tests and `curl` against ncrunch.net.
-- The VS version list is hardcoded in `Program.Main`. Adding a new Visual Studio year means adding a `CreateVsProgram(year)` entry there, and the updater creates the `ncrunch-vsNNNN` folder with its nuspec and install script on its first run.
+- The editions are listed in `updater/editions.json`. Adding a new Visual Studio year means adding an entry there. `removedIn` marks the first NCrunch version that no longer offers an edition (2010–2015 from 5.21). The updater creates the `ncrunch-vsNNNN` folder with its nuspec and install script on its first run.

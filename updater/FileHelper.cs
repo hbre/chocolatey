@@ -8,7 +8,7 @@ internal static class FileHelper
     {
         using (var stream = File.OpenRead(file))
         {
-            var sha = new SHA256Managed();
+            using var sha = SHA256.Create();
             var checksum = sha.ComputeHash(stream);
             return BitConverter.ToString(checksum).Replace("-", String.Empty);
         }
