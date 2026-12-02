@@ -2,13 +2,10 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection.Metadata.Ecma335;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Serilog;
-using Nuke.Common;
-using Nuke.Common.Tooling;
 
 namespace updater
 {
@@ -124,12 +121,8 @@ namespace updater
                     var result = PushPackage(nupkgPath);
                     if (result == 0)
                     {
-                        var pt1 = ProcessTasks
-                            .StartProcess("git", $"add {nuspecPath.nuspec}")
-                            .AssertWaitForExit();
-                        var pt2 = ProcessTasks
-                            .StartProcess("git", $"add {nuspecPath.ps}")
-                            .AssertWaitForExit();
+                        ProcessHelper.Run("git", $"add {nuspecPath.nuspec}");
+                        ProcessHelper.Run("git", $"add {nuspecPath.ps}");
                     }
                 }
             }
@@ -137,7 +130,7 @@ namespace updater
 
         private static string PackPackage(string nuspecPath)
         {
-            var proc = ProcessTasks.StartProcess("choco", $"pack {nuspecPath}").AssertWaitForExit();
+            var proc = ProcessHelper.Run("choco", $"pack {nuspecPath}");
 
             // Chocolatey v0.10.11
             // Attempting to build package from 'ncrunch-console.nuspec'.
@@ -159,16 +152,15 @@ namespace updater
         private static int PushPackage(string nupkgPath)
         {
             Log.Information("Pushing {0}", nupkgPath);
-            var pt = ProcessTasks
-                .StartProcess(
-                    "choco",
-                    $"push {nupkgPath} --source=\"'https://push.chocolatey.org/'\""
-                )
-                .AssertWaitForExit();
+            var pt = ProcessHelper.Run(
+                "choco",
+                $"push {nupkgPath} --source=\"'https://push.chocolatey.org/'\"",
+                assertSuccess: false
+            );
 
             foreach (var o in pt.Output)
             {
-                if (o.Type == OutputType.Std)
+                if (!o.IsError)
                     Log.Information(o.Text);
                 else
                     Log.Error(o.Text);
@@ -180,9 +172,7 @@ namespace updater
 
         private static bool GitChanged(string nuspecPath)
         {
-            var result = ProcessTasks
-                .StartProcess("git", $"status {nuspecPath}")
-                .AssertWaitForExit();
+            var result = ProcessHelper.Run("git", $"status {nuspecPath}");
 
             var filename = Path.GetFileName(nuspecPath);
 
