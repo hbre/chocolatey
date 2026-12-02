@@ -8,7 +8,7 @@ Chocolatey package sources for NCrunch (a Visual Studio testing tool). Each `ncr
 
 ## Commands
 
-Build and test (.NET SDK 8 is used in CI; the test project targets net6.0):
+Build and test (.NET 11 SDK; both projects target net11.0; CI uses `setup-dotnet` with `11.0.x`):
 
 ```powershell
 dotnet build chocolatey.sln
@@ -28,9 +28,9 @@ Verify a generated package's install script locally with `choco pack` in the pac
 
 ## Architecture
 
-- **`updater/`** (net8.0 console app, Nuke.Common + Serilog + Newtonsoft.Json) is the whole pipeline. `Program.Main` is one linear flow:
+- **`updater/`** (net11.0 console app, Serilog; external processes via `ProcessHelper` on `System.Diagnostics.Process`) is the whole pipeline. `Program.Main` is one linear flow:
   1. Scrape `https://www.ncrunch.net` for the latest major.minor version (`GetLatestVersion`, two regex fallbacks).
-  2. For each `NCrunchProgram` (the GridNodeServer, Console, and VS 2010–2026 entries; the VS list is built by `NCrunchProgram.CreateVsProgram`), request `/download/getMsi?version=…&vs=…` and extract the S3 MSI URL (`GetDownloadLink`).
+  2. For each `NCrunchProgram` (the GridNodeServer, Console, and VS 2010–2026 entries; the VS list is built by `NCrunchProgram.CreateVsProgram`), request `/download/getMsi?version=…&vs=…` and extract the MSI file name (`GetDownloadLink`). The site links to `/download/start?file=NCrunch_<name>_<v>.msi`, which redirects to the S3 bucket; the S3 URL is built from the file name.
   3. Download the MSI into `Local.Cache/` and compute its SHA256 (`FileHelper`).
   4. `WritePackage` writes `<pkg>/<pkg>.nuspec` and `<pkg>/tools/chocolateyInstall.ps1` into the repo, then checks `git status` on those files. If nothing changed, it stops for that package.
   5. `PackPackage` runs `choco pack`, parses the `.nupkg` path from its output, and `PushPackage` runs `choco push`.
@@ -38,7 +38,7 @@ Verify a generated package's install script locally with `choco pack` in the pac
 - **`CachedClient`** wraps `WebClient`. The homepage HTML is cached in the OS temp dir for one hour, and MSIs are cached in `Local.Cache/`. Delete these to force a refresh.
 - **Version and URL parsing** lives in static methods on `Program` (`GetLatestVersion`, `GetDownloadLink`, `GetSha256ForString`). The tests in `updater.tests` exercise these against saved HTML snippets, so when the vendor site changes its markup, update the regexes and add a snippet test.
 - **Package files are templates.** The nuspec and install script are string templates in `Program.GetNuspecContent` and `Program.GetChocolateyInstall`. Edit those, not the generated files in `ncrunch-*/`. The checked-in packages are the output of previous runs.
-- **Tests** (`updater.tests`, xunit, net6.0) reference the `updater` project directly. `Program` and its helpers are `public` for this reason.
+- **Tests** (`updater.tests`, xunit, net11.0) reference the `updater` project directly. `Program` and its helpers are `public` for this reason.
 
 ## CI
 
@@ -46,7 +46,7 @@ Verify a generated package's install script locally with `choco pack` in the pac
 
 ## Gotchas
 
-- `Program.GetGitBase` walks up from the working directory to find `.git`. If none is found it falls back to a hardcoded `/Users/henning/dev/chocolatey`, which is wrong on Windows. Run the updater from inside the repo.
+- `Program.GetGitBase` walks up from the working directory to find `.git` and throws if none is found. Run the updater from inside the repo.
 - Log messages and some comments are in German (`Aktuelle Version`, `Fehler`). Keep new messages consistent with that.
-- `GetDownloadLink` logs through Nuke's `Logger`, while everything else uses Serilog `Log`.
+- The updater pushes to the live Chocolatey feed. There is no dry-run mode; to test the scraping, use the unit tests and `curl` against ncrunch.net.
 - The VS version list is hardcoded in `Program.Main`. Adding a new Visual Studio year means adding a `CreateVsProgram(year)` entry there, and the updater creates the `ncrunch-vsNNNN` folder with its nuspec and install script on its first run.
