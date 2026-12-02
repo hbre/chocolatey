@@ -28,31 +28,7 @@ namespace updater
                 var majorVersion = GetVersionOverride(args) ?? GetLatestVersion(webSiteContent);
                 Log.Information("Aktuelle Version: " + majorVersion);
 
-                var vsVersions = new List<NCrunchProgram>
-                {
-                    new NCrunchProgram
-                    {
-                        ChocolateyPackageName = "ncrunch-gridnodeserver",
-                        Name = "gridnode",
-                        DownloadName = "GridNodeServer",
-                        MarketingName = "NCrunch Grid Node Server"
-                    },
-                    new NCrunchProgram
-                    {
-                        ChocolateyPackageName = "ncrunch-console",
-                        Name = "Console",
-                        DownloadName = "Console",
-                        MarketingName = "NCrunch Console"
-                    },
-                    NCrunchProgram.CreateVsProgram(2026),
-                    NCrunchProgram.CreateVsProgram(2022),
-                    NCrunchProgram.CreateVsProgram(2019),
-                    NCrunchProgram.CreateVsProgram(2017),
-                    NCrunchProgram.CreateVsProgram(2015),
-                    NCrunchProgram.CreateVsProgram(2013),
-                    NCrunchProgram.CreateVsProgram(2012),
-                    NCrunchProgram.CreateVsProgram(2010)
-                };
+                var vsVersions = EditionCatalog.Load();
                 foreach (var vsVersion in vsVersions)
                 {
                     Log.Information(vsVersion.ChocolateyPackageName);
@@ -66,7 +42,7 @@ namespace updater
                     );
                     Uri downloadLink = null;
 
-                    if (!IsOfferedInVersion(vsVersion.Name, majorVersion))
+                    if (!IsOfferedInVersion(vsVersion, majorVersion))
                     {
                         Log.Information(
                             "Nicht verfügbar in Version " + majorVersion + ": " + vsVersion.ChocolateyPackageName
@@ -316,14 +292,13 @@ Install-ChocolateyPackage @packageArgs
             return retVal.ToString();
         }
 
-        // Ab Version 5.21 gibt es keine VS-Editionen vor 2017 mehr. Nicht-VS-Pakete (gridnode, console)
-        // haben keinen Jahreswert im Namen und sind immer verfügbar.
-        public static bool IsOfferedInVersion(string vsName, string version)
+        // Eine Edition gilt als verfügbar, solange die Version kleiner als "removedIn" ist (siehe editions.json).
+        public static bool IsOfferedInVersion(NCrunchProgram program, string version)
         {
-            if (version == null || !int.TryParse(vsName, out var year))
+            if (version == null || program.RemovedIn == null)
                 return true;
 
-            return !(Version.Parse(version) >= new Version(5, 21) && year < 2017);
+            return Version.Parse(version) < Version.Parse(program.RemovedIn);
         }
 
         // Optional: "--version 5.21" (oder "--version=5.21") statt der Version von der Startseite.

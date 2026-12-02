@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Xunit;
 
 namespace updater.tests
@@ -9,12 +10,13 @@ namespace updater.tests
             "https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2026_5.25.0.4.msi"
         );
 
+        private static NCrunchProgram Vs2026 =>
+            EditionCatalog.Load().Single(p => p.ChocolateyPackageName == "ncrunch-vs2026");
+
         [Fact]
         public void NuspecContainsIdTitleAndVersion()
         {
-            var ncp = NCrunchProgram.CreateVsProgram(2026);
-
-            var nuspec = Program.GetNuspecContent(ncp, "5.25.0");
+            var nuspec = Program.GetNuspecContent(Vs2026, "5.25.0");
 
             Assert.Contains("<id>ncrunch-vs2026</id>", nuspec);
             Assert.Contains("<version>5.25.0</version>", nuspec);
@@ -24,9 +26,7 @@ namespace updater.tests
         [Fact]
         public void InstallScriptContainsUrlAndChecksum()
         {
-            var ncp = NCrunchProgram.CreateVsProgram(2026);
-
-            var script = Program.GetChocolateyInstall(ncp, Link, "ABC123");
+            var script = Program.GetChocolateyInstall(Vs2026, Link, "ABC123");
 
             Assert.Contains("$packageName='ncrunch-vs2026'", script);
             Assert.Contains("$url32='" + Link + "'", script);
