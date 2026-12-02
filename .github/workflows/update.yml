@@ -50,7 +50,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          # Branch immer frisch von master aus neu aufsetzen, damit ein Re-Run am selben Tag funktioniert.
+          # Branch immer frisch von main aus neu aufsetzen, damit ein Re-Run am selben Tag funktioniert.
           git switch -C $branch
           git add -- $paths
           git commit -m "chocolatey Package Update $date"
@@ -58,7 +58,7 @@ jobs:
 
           $open = gh pr list --head $branch --state open --json number --jq '.[].number'
           if (-not $open) {
-            gh pr create --base master --head $branch `
+            gh pr create --base main --head $branch `
               --title "chocolatey Package Update $date" `
               --body "Automatisch erzeugt vom Update-Workflow. Auto-Merge aktiv: wird nach grüner CI gemergt und danach von publish.yml veröffentlicht."
           }

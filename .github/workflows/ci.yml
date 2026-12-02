@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches:
-      - master
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   validate:
-    # Name dieses Jobs als Required Status Check in den Branch-Protection-Regeln von master eintragen.
+    # Name dieses Jobs als Required Status Check in den Branch-Protection-Regeln von main eintragen.
     name: validate
     runs-on: windows-latest
     steps:
@@ -35,8 +35,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          git fetch origin master
-          $nuspecs = git diff --name-only "origin/master...HEAD" -- 'ncrunch-*/*.nuspec'
+          git fetch origin main
+          $nuspecs = git diff --name-only "origin/main...HEAD" -- 'ncrunch-*/*.nuspec'
           if (-not $nuspecs) { Write-Host 'Keine Paketänderungen.'; exit 0 }
 
           foreach ($nuspec in $nuspecs) {

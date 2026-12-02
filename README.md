@@ -34,6 +34,6 @@ dotnet test updater.tests/updater.tests.csproj
 
 - `update.yml`: runs the updater and opens a pull request with auto-merge.
 - `ci.yml`: builds, runs the tests and validates changed packages (`choco pack`, script parsing, MSI checksum).
-- `publish.yml`: publishes changed packages to the Chocolatey community feed after a merge to `master`.
+- `publish.yml`: publishes changed packages to the Chocolatey community feed after a merge to `main`.
 
 See [CLAUDE.md](CLAUDE.md) for details.
