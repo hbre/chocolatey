@@ -1,0 +1,66 @@
+[
+  {
+    "package": "ncrunch-gridnodeserver",
+    "vs": "gridnode",
+    "download": "GridNodeServer",
+    "marketing": "NCrunch Grid Node Server"
+  },
+  {
+    "package": "ncrunch-console",
+    "vs": "Console",
+    "download": "Console",
+    "marketing": "NCrunch Console"
+  },
+  {
+    "package": "ncrunch-vs2026",
+    "vs": "2026",
+    "download": "VS2026",
+    "marketing": "NCrunch for Visual Studio 2026"
+  },
+  {
+    "package": "ncrunch-vs2022",
+    "vs": "2022",
+    "download": "VS2022",
+    "marketing": "NCrunch for Visual Studio 2022"
+  },
+  {
+    "package": "ncrunch-vs2019",
+    "vs": "2019",
+    "download": "VS2019",
+    "marketing": "NCrunch for Visual Studio 2019"
+  },
+  {
+    "package": "ncrunch-vs2017",
+    "vs": "2017",
+    "download": "VS2017",
+    "marketing": "NCrunch for Visual Studio 2017"
+  },
+  {
+    "package": "ncrunch-vs2015",
+    "vs": "2015",
+    "download": "VS2015",
+    "marketing": "NCrunch for Visual Studio 2015",
+    "removedIn": "5.21"
+  },
+  {
+    "package": "ncrunch-vs2013",
+    "vs": "2013",
+    "download": "VS2013",
+    "marketing": "NCrunch for Visual Studio 2013",
+    "removedIn": "5.21"
+  },
+  {
+    "package": "ncrunch-vs2012",
+    "vs": "2012",
+    "download": "VS2012",
+    "marketing": "NCrunch for Visual Studio 2012",
+    "removedIn": "5.21"
+  },
+  {
+    "package": "ncrunch-vs2010",
+    "vs": "2010",
+    "download": "VS2010",
+    "marketing": "NCrunch for Visual Studio 2010",
+    "removedIn": "5.21"
+  }
+]
