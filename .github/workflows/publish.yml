@@ -1,0 +1,60 @@
+name: Publish packages
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'ncrunch-*/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Publish changed packages
+        shell: pwsh
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nuspecs = git diff --name-only HEAD~1 HEAD -- 'ncrunch-*/*.nuspec'
+          if (-not $nuspecs) { Write-Host 'Keine Paketänderungen im letzten Commit.'; exit 0 }
+
+          foreach ($nuspec in $nuspecs) {
+            [xml]$xml = Get-Content $nuspec -Raw
+            $id = $xml.package.metadata.id
+            $version = $xml.package.metadata.version
+
+            # Idempotent: bereits veröffentlichte Versionen überspringen.
+            $filter = "Id eq '$id' and Version eq '$version'"
+            $encoded = [uri]::EscapeDataString($filter)
+            $feed = Invoke-RestMethod -Uri "https://community.chocolatey.org/api/v2/Packages()?`$filter=$encoded"
+            if ($feed.feed.entry) {
+              Write-Host "Bereits im Feed: $id $version"
+              continue
+            }
+
+            $dir = Split-Path $nuspec -Parent
+            choco pack $nuspec --outputdirectory $dir
+            if ($LASTEXITCODE -ne 0) { throw "choco pack fehlgeschlagen: $nuspec" }
+
+            $nupkg = Get-ChildItem $dir -Filter "$id.$version.nupkg" | Select-Object -First 1
+            if (-not $nupkg) { throw "Kein nupkg gefunden für $id $version" }
+
+            # TEMPORÄR: Push ist auskommentiert, nur Meldung. Wieder aktivieren, wenn der Simulationslauf passt.
+            # choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+            # if ($LASTEXITCODE -ne 0) { throw "choco push fehlgeschlagen: $id $version" }
+            Write-Host "::notice::Würde pushen: $id $version ($($nupkg.FullName)) - Push deaktiviert"
+          }

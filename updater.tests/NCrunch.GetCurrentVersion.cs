@@ -24,7 +24,7 @@ namespace updater.tests
 
             var url = Program.GetDownloadLink(downloadSite, "Console");
             Assert.Equal(
-                "http://downloads.ncrunch.net/NCrunch_Console_3.23.0.10.msi",
+                "https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_Console_3.23.0.10.msi",
                 url.ToString()
             );
         }
@@ -44,7 +44,30 @@ namespace updater.tests
                 + "the lead NCrunch developer, on Twitter.</p>\n\t    \n    </article>\n</div>";
 
             var url = Program.GetDownloadLink(downloadSite, "VS2019");
-            Assert.Equal("http://downloads.ncrunch.net/NCrunch_VS2019_4.7.0.5.msi", url.ToString());
+            Assert.Equal(
+                "https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2019_4.7.0.5.msi",
+                url.ToString()
+            );
+        }
+
+        [Fact]
+        public void GetUrlFromCurrentSiteRelativeLink()
+        {
+            var downloadSite =
+                "<p>Your download should be starting automatically.  If for some reason it doesn't, "
+                + "<a href=\"/download/start?file=NCrunch_VS2026_5.25.0.4.msi\" data-auto-download>try this link instead</a>.</p>";
+
+            var url = Program.GetDownloadLink(downloadSite, "VS2026");
+            Assert.Equal(
+                "https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2026_5.25.0.4.msi",
+                url.ToString()
+            );
+        }
+
+        [Fact]
+        public void GetUrlReturnsNullWhenMissing()
+        {
+            Assert.Null(Program.GetDownloadLink("<p>nothing here</p>", "VS2026"));
         }
 
         [Fact]
@@ -56,7 +79,7 @@ namespace updater.tests
 
             var url = Program.GetDownloadLink(downloadSite, "VS2012");
             Assert.Equal(
-                "http://downloads.ncrunch.net/NCrunch_VS2012_3.23.0.10.msi",
+                "https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2012_3.23.0.10.msi",
                 url.ToString()
             );
         }

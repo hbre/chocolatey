@@ -2,13 +2,11 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection.Metadata.Ecma335;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Serilog;
-using Nuke.Common;
-using Nuke.Common.Tooling;
 
 namespace updater
 {
@@ -27,7 +25,7 @@ namespace updater
                 var ncrunchSite = "https://www.ncrunch.net";
 
                 var webSiteContent = client.CachedDownloadString(ncrunchSite);
-                var majorVersion = GetLatestVersion(webSiteContent);
+                var majorVersion = GetVersionOverride(args) ?? GetLatestVersion(webSiteContent);
                 Log.Information("Aktuelle Version: " + majorVersion);
 
                 var vsVersions = new List<NCrunchProgram>
@@ -68,6 +66,14 @@ namespace updater
                     );
                     Uri downloadLink = null;
 
+                    if (!IsOfferedInVersion(vsVersion.Name, majorVersion))
+                    {
+                        Log.Information(
+                            "Nicht verfügbar in Version " + majorVersion + ": " + vsVersion.ChocolateyPackageName
+                        );
+                        continue;
+                    }
+
                     if (majorVersion != null)
                     {
                         var url =
@@ -94,7 +100,18 @@ namespace updater
 
                     var targetPath = Path.Combine(workingDir, "Local.Cache", filename);
 
-                    client.CachedDownloadFile(downloadLink, targetPath);
+                    try
+                    {
+                        client.CachedDownloadFile(downloadLink, targetPath);
+                    }
+                    catch (WebException ex)
+                    {
+                        // Teilweise geschriebene Datei entfernen, sonst gilt sie beim nächsten Lauf als Cache.
+                        if (File.Exists(targetPath))
+                            File.Delete(targetPath);
+                        Log.Error("Download fehlgeschlagen: {0} ({1})", downloadLink, ex.Message);
+                        continue;
+                    }
 
                     string sha256 = FileHelper.GetChecksum(targetPath);
 
@@ -121,23 +138,15 @@ namespace updater
                         continue;
                     }
 
-                    var result = PushPackage(nupkgPath);
-                    if (result == 0)
-                    {
-                        var pt1 = ProcessTasks
-                            .StartProcess("git", $"add {nuspecPath.nuspec}")
-                            .AssertWaitForExit();
-                        var pt2 = ProcessTasks
-                            .StartProcess("git", $"add {nuspecPath.ps}")
-                            .AssertWaitForExit();
-                    }
+                    // Nur schreiben und packen. Veröffentlicht wird im publish-Workflow nach dem Merge.
+                    Log.Information("Aktualisiert: " + nuspecPath.nuspec);
                 }
             }
         }
 
         private static string PackPackage(string nuspecPath)
         {
-            var proc = ProcessTasks.StartProcess("choco", $"pack {nuspecPath}").AssertWaitForExit();
+            var proc = ProcessHelper.Run("choco", $"pack {nuspecPath}");
 
             // Chocolatey v0.10.11
             // Attempting to build package from 'ncrunch-console.nuspec'.
@@ -156,33 +165,9 @@ namespace updater
             return null;
         }
 
-        private static int PushPackage(string nupkgPath)
-        {
-            Log.Information("Pushing {0}", nupkgPath);
-            var pt = ProcessTasks
-                .StartProcess(
-                    "choco",
-                    $"push {nupkgPath} --source=\"'https://push.chocolatey.org/'\""
-                )
-                .AssertWaitForExit();
-
-            foreach (var o in pt.Output)
-            {
-                if (o.Type == OutputType.Std)
-                    Log.Information(o.Text);
-                else
-                    Log.Error(o.Text);
-            }
-            Log.Information("Pushed: {0} {@1}", pt.ExitCode, pt.Output);
-
-            return pt.ExitCode;
-        }
-
         private static bool GitChanged(string nuspecPath)
         {
-            var result = ProcessTasks
-                .StartProcess("git", $"status {nuspecPath}")
-                .AssertWaitForExit();
+            var result = ProcessHelper.Run("git", $"status {nuspecPath}");
 
             var filename = Path.GetFileName(nuspecPath);
 
@@ -210,7 +195,9 @@ namespace updater
                 return GetGitBase(parent.FullName);
             }
 
-            return Path.Combine("/", "Users", "henning", "dev", "chocolatey");
+            throw new DirectoryNotFoundException(
+                "No .git directory found above " + Environment.CurrentDirectory
+            );
         }
 
         public static (string nuspec, string ps) WritePackage(
@@ -256,7 +243,7 @@ namespace updater
             return (null, null);
         }
 
-        private static string GetChocolateyInstall(
+        public static string GetChocolateyInstall(
             NCrunchProgram ncp,
             Uri downloadLink,
             string sha256
@@ -284,7 +271,7 @@ Install-ChocolateyPackage @packageArgs
 ";
         }
 
-        private static string GetNuspecContent(NCrunchProgram ncp, string version)
+        public static string GetNuspecContent(NCrunchProgram ncp, string version)
         {
             return $@"<?xml version=""1.0"" encoding=""utf-8""?>
 <package xmlns=""http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd"">
@@ -329,6 +316,45 @@ Install-ChocolateyPackage @packageArgs
             return retVal.ToString();
         }
 
+        // Ab Version 5.21 gibt es keine VS-Editionen vor 2017 mehr. Nicht-VS-Pakete (gridnode, console)
+        // haben keinen Jahreswert im Namen und sind immer verfügbar.
+        public static bool IsOfferedInVersion(string vsName, string version)
+        {
+            if (version == null || !int.TryParse(vsName, out var year))
+                return true;
+
+            return !(Version.Parse(version) >= new Version(5, 21) && year < 2017);
+        }
+
+        // Optional: "--version 5.21" (oder "--version=5.21") statt der Version von der Startseite.
+        // Gibt null zurück, wenn keine Option angegeben ist.
+        public static string GetVersionOverride(string[] args)
+        {
+            if (args == null)
+                return null;
+
+            for (var i = 0; i < args.Length; i++)
+            {
+                string value = null;
+                if (args[i] == "--version" && i + 1 < args.Length)
+                    value = args[i + 1];
+                else if (args[i].StartsWith("--version=", StringComparison.Ordinal))
+                    value = args[i].Substring("--version=".Length);
+
+                if (value == null)
+                    continue;
+
+                if (!Regex.IsMatch(value, @"^\d+\.\d+$"))
+                    throw new ArgumentException(
+                        "--version erwartet Major.Minor, z.B. 5.21 (bekommen: " + value + ")"
+                    );
+
+                return value;
+            }
+
+            return null;
+        }
+
         public static string GetLatestVersion(string homepageContent)
         {
             var match2 = new Regex(@"\<span id\=""DownloadVersionText""\>v(\d.\d+) Released").Match(
@@ -344,27 +370,22 @@ Install-ChocolateyPackage @packageArgs
             return null;
         }
 
+        private const string S3BaseUrl = "https://s3.amazonaws.com/downloads.ncrunch.net/";
+
+        // The vendor site links to /download/start?file=NCrunch_<name>_<version>.msi, which
+        // redirects to the S3 bucket. Older pages linked to S3 directly. Both contain the file
+        // name, so extract that and build the S3 URL from it.
         public static Uri GetDownloadLink(string homepageContent, string vsNameDownloadPage)
         {
-            // Pattern for S3 Download
-            var pattern = @"https:\/\/s3.amazonaws.com\/downloads.ncrunch.net\/NCrunch_" + vsNameDownloadPage +
-                          @"_(\d+).(\d+).\d+.(\d+).msi";
+            var pattern =
+                "NCrunch_" + Regex.Escape(vsNameDownloadPage) + @"_\d+\.\d+\.\d+\.\d+\.msi";
 
-            // Pattern for Direct Download from Vendor Site
-            // var pattern =
-            //     @"http:\/\/downloads.ncrunch.net/NCrunch_"
-            //     + vsNameDownloadPage
-            //     + @"_(\d+).(\d+).\d+.(\d+).msi";
-
-            var re = new Regex(pattern);
-            var match = re.Match(homepageContent);
+            var match = new Regex(pattern).Match(homepageContent);
 
             if (match.Success)
-                return new Uri(match.ToString());
+                return new Uri(S3BaseUrl + match.Value);
 
-            Logger.Error(
-                "Cant find download-link for " + vsNameDownloadPage + " in " + homepageContent
-            );
+            Log.Error("Cant find download-link for " + vsNameDownloadPage);
 
             return null;
         }
