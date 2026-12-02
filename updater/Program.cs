@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -65,6 +66,14 @@ namespace updater
                     );
                     Uri downloadLink = null;
 
+                    if (!IsOfferedInVersion(vsVersion.Name, majorVersion))
+                    {
+                        Log.Information(
+                            "Nicht verfügbar in Version " + majorVersion + ": " + vsVersion.ChocolateyPackageName
+                        );
+                        continue;
+                    }
+
                     if (majorVersion != null)
                     {
                         var url =
@@ -91,7 +100,18 @@ namespace updater
 
                     var targetPath = Path.Combine(workingDir, "Local.Cache", filename);
 
-                    client.CachedDownloadFile(downloadLink, targetPath);
+                    try
+                    {
+                        client.CachedDownloadFile(downloadLink, targetPath);
+                    }
+                    catch (WebException ex)
+                    {
+                        // Teilweise geschriebene Datei entfernen, sonst gilt sie beim nächsten Lauf als Cache.
+                        if (File.Exists(targetPath))
+                            File.Delete(targetPath);
+                        Log.Error("Download fehlgeschlagen: {0} ({1})", downloadLink, ex.Message);
+                        continue;
+                    }
 
                     string sha256 = FileHelper.GetChecksum(targetPath);
 
@@ -294,6 +314,16 @@ Install-ChocolateyPackage @packageArgs
             }
 
             return retVal.ToString();
+        }
+
+        // Ab Version 5.21 gibt es keine VS-Editionen vor 2017 mehr. Nicht-VS-Pakete (gridnode, console)
+        // haben keinen Jahreswert im Namen und sind immer verfügbar.
+        public static bool IsOfferedInVersion(string vsName, string version)
+        {
+            if (version == null || !int.TryParse(vsName, out var year))
+                return true;
+
+            return !(Version.Parse(version) >= new Version(5, 21) && year < 2017);
         }
 
         // Optional: "--version 5.21" (oder "--version=5.21") statt der Version von der Startseite.
