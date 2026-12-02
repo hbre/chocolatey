@@ -7,6 +7,11 @@ on:
     paths:
       - 'ncrunch-*/**'
   workflow_dispatch:
+    inputs:
+      base:
+        description: 'Commit, gegen den verglichen wird (Standard: HEAD~1)'
+        required: false
+        default: 'HEAD~1'
 
 permissions:
   contents: read
@@ -21,15 +26,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Publish changed packages
         shell: pwsh
         env:
           CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+          BASE: ${{ github.event.inputs.base || 'HEAD~1' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $nuspecs = git diff --name-only HEAD~1 HEAD -- 'ncrunch-*/*.nuspec'
+          $nuspecs = git diff --name-only $env:BASE HEAD -- 'ncrunch-*/*.nuspec'
           if (-not $nuspecs) { Write-Host 'Keine Paketänderungen im letzten Commit.'; exit 0 }
 
           foreach ($nuspec in $nuspecs) {
@@ -53,8 +59,7 @@ jobs:
             $nupkg = Get-ChildItem $dir -Filter "$id.$version.nupkg" | Select-Object -First 1
             if (-not $nupkg) { throw "Kein nupkg gefunden für $id $version" }
 
-            # TEMPORÄR: Push ist auskommentiert, nur Meldung. Wieder aktivieren, wenn der Simulationslauf passt.
-            # choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
-            # if ($LASTEXITCODE -ne 0) { throw "choco push fehlgeschlagen: $id $version" }
-            Write-Host "::notice::Würde pushen: $id $version ($($nupkg.FullName)) - Push deaktiviert"
+            choco push $nupkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+            if ($LASTEXITCODE -ne 0) { throw "choco push fehlgeschlagen: $id $version" }
+            Write-Host "Veröffentlicht: $id $version"
           }
