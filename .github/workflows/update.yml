@@ -1,14 +1,12 @@
 name: Update packages
 
 on:
-  # TEMPORÄR pausiert: Der tägliche Lauf würde direkt 5.25 erzeugen und per Auto-Merge veröffentlichen.
-  # Wieder aktivieren (täglich 05:30 UTC), wenn der 5.22-Test abgeschlossen ist.
-  # schedule:
-  #   - cron: '30 5 * * *'
+  schedule:
+    - cron: '30 5 * * *' # täglich 05:30 UTC
   workflow_dispatch:
     inputs:
       version:
-        description: 'NCrunch-Version (Major.Minor, z.B. 5.23). Leer = neueste Version von der Startseite.'
+        description: 'NCrunch-Version (Major.Minor, z.B. 5.24). Leer = neueste Version von der Startseite.'
         required: false
         default: ''
 
@@ -51,7 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.UPDATER_TOKEN }}
           EVENT: ${{ github.event_name }}
-          VERSION: ${{ github.event.inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $paths = @('ncrunch-*/*.nuspec', 'ncrunch-*/tools/chocolateyInstall.ps1')
@@ -61,30 +58,26 @@ jobs:
             exit 0
           }
 
-          $date = Get-Date -Format 'yyyy-MM-dd'
-          $branch = "auto/update-$date"
-          $title = if ($env:VERSION) { "NCrunch $env:VERSION packages" } else { "chocolatey Package Update $date" }
+          # Die Version steht im Nuspec (z.B. 5.24.1). Der Branch wird danach benannt,
+          # damit derselbe Versionsstand immer auf denselben Branch und PR zeigt.
+          $ver = ([xml](Get-Content 'ncrunch-console/ncrunch-console.nuspec' -Raw)).package.metadata.version
+          $branch = "auto/ncrunch-$ver"
+          $title = "NCrunch $ver packages"
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          # Branch immer frisch von main aus neu aufsetzen, damit ein Re-Run am selben Tag funktioniert.
+          # Branch immer frisch von main aus neu aufsetzen, damit ein Re-Run derselben Version funktioniert.
           git switch -C $branch
           git add -- $paths
-          git commit -m "chocolatey Package Update $date"
+          git commit -m "$title"
           git push --force-with-lease -u origin $branch
 
           $open = gh pr list --head $branch --state open --json number --jq '.[].number'
           if (-not $open) {
             gh pr create --base main --head $branch `
               --title $title `
-              --body "Automatisch erzeugt vom Update-Workflow ($env:EVENT). Nach grüner CI wird publish.yml beim Merge ausgelöst."
+              --body "Automatisch erzeugt vom Update-Workflow ($env:EVENT). Auto-Merge aktiv: wird nach grüner CI gemergt und danach von publish.yml veröffentlicht."
           }
 
-          # Auto-Merge nur für den geplanten Lauf. Bei manuellen Läufen bleibt der PR offen:
-          # Merge und damit Publish sind eine bewusste Entscheidung.
-          if ($env:EVENT -eq 'schedule') {
-            gh pr merge $branch --auto --squash --delete-branch
-          } else {
-            Write-Host "Manueller Lauf: PR $branch bleibt offen. Merge und Publish manuell auslösen."
-          }
+          gh pr merge $branch --auto --squash --delete-branch
