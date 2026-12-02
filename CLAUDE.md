@@ -47,9 +47,13 @@ Three workflows, fully automatic, no direct pushes to `master`:
 - `ci.yml` (PRs and pushes to `master`): the job `validate` builds, runs tests, and for each changed package runs `choco pack`, parses the install script and checks that the MSI's SHA256 matches `$checksum32`. Make `validate` a required status check on `master`, otherwise auto-merge merges immediately.
 - `publish.yml` (push to `master` touching `ncrunch-*/**`): for each nuspec changed in the last commit, skips versions already on the community feed, otherwise packs and pushes with `CHOCO_API_KEY`.
 
+## Language
+
+- Commit messages, pull request titles and descriptions, and PR review comments are in English.
+- Log messages and some code comments are in German (`Aktuelle Version`, `Fehler`). Keep new log messages consistent with that.
+
 ## Gotchas
 
 - `Program.GetGitBase` walks up from the working directory to find `.git` and throws if none is found. Run the updater from inside the repo.
-- Log messages and some comments are in German (`Aktuelle Version`, `Fehler`). Keep new messages consistent with that.
 - The updater no longer pushes. To test scraping, use the unit tests and `curl` against ncrunch.net.
 - The VS version list is hardcoded in `Program.Main`. Adding a new Visual Studio year means adding a `CreateVsProgram(year)` entry there, and the updater creates the `ncrunch-vsNNNN` folder with its nuspec and install script on its first run.
