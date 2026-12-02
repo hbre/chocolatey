@@ -248,7 +248,7 @@ namespace updater
             return (null, null);
         }
 
-        private static string GetChocolateyInstall(
+        public static string GetChocolateyInstall(
             NCrunchProgram ncp,
             Uri downloadLink,
             string sha256
@@ -276,7 +276,7 @@ Install-ChocolateyPackage @packageArgs
 ";
         }
 
-        private static string GetNuspecContent(NCrunchProgram ncp, string version)
+        public static string GetNuspecContent(NCrunchProgram ncp, string version)
         {
             return $@"<?xml version=""1.0"" encoding=""utf-8""?>
 <package xmlns=""http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd"">
