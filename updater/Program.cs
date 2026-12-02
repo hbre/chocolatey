@@ -118,12 +118,8 @@ namespace updater
                         continue;
                     }
 
-                    var result = PushPackage(nupkgPath);
-                    if (result == 0)
-                    {
-                        ProcessHelper.Run("git", $"add {nuspecPath.nuspec}");
-                        ProcessHelper.Run("git", $"add {nuspecPath.ps}");
-                    }
+                    // Nur schreiben und packen. Veröffentlicht wird im publish-Workflow nach dem Merge.
+                    Log.Information("Aktualisiert: " + nuspecPath.nuspec);
                 }
             }
         }
@@ -147,27 +143,6 @@ namespace updater
                 }
             }
             return null;
-        }
-
-        private static int PushPackage(string nupkgPath)
-        {
-            Log.Information("Pushing {0}", nupkgPath);
-            var pt = ProcessHelper.Run(
-                "choco",
-                $"push {nupkgPath} --source=https://push.chocolatey.org/",
-                assertSuccess: false
-            );
-
-            foreach (var o in pt.Output)
-            {
-                if (!o.IsError)
-                    Log.Information(o.Text);
-                else
-                    Log.Error(o.Text);
-            }
-            Log.Information("Pushed: {0} {@1}", pt.ExitCode, pt.Output);
-
-            return pt.ExitCode;
         }
 
         private static bool GitChanged(string nuspecPath)
