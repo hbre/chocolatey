@@ -24,7 +24,7 @@ namespace updater
                 var ncrunchSite = "https://www.ncrunch.net";
 
                 var webSiteContent = client.CachedDownloadString(ncrunchSite);
-                var majorVersion = GetLatestVersion(webSiteContent);
+                var majorVersion = GetVersionOverride(args) ?? GetLatestVersion(webSiteContent);
                 Log.Information("Aktuelle Version: " + majorVersion);
 
                 var vsVersions = new List<NCrunchProgram>
@@ -294,6 +294,35 @@ Install-ChocolateyPackage @packageArgs
             }
 
             return retVal.ToString();
+        }
+
+        // Optional: "--version 5.21" (oder "--version=5.21") statt der Version von der Startseite.
+        // Gibt null zurück, wenn keine Option angegeben ist.
+        public static string GetVersionOverride(string[] args)
+        {
+            if (args == null)
+                return null;
+
+            for (var i = 0; i < args.Length; i++)
+            {
+                string value = null;
+                if (args[i] == "--version" && i + 1 < args.Length)
+                    value = args[i + 1];
+                else if (args[i].StartsWith("--version=", StringComparison.Ordinal))
+                    value = args[i].Substring("--version=".Length);
+
+                if (value == null)
+                    continue;
+
+                if (!Regex.IsMatch(value, @"^\d+\.\d+$"))
+                    throw new ArgumentException(
+                        "--version erwartet Major.Minor, z.B. 5.21 (bekommen: " + value + ")"
+                    );
+
+                return value;
+            }
+
+            return null;
         }
 
         public static string GetLatestVersion(string homepageContent)
