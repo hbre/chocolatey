@@ -1,8 +1,8 @@
 ﻿$ErrorActionPreference = 'Stop'
 
 $packageName='ncrunch-vs2022'
-$url32='https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2022_5.22.0.5.msi'
-$checksum32='7CD3C9F65A56971D5686E4B7556B38EAD7888035C32A5DC361CF1CE7408FC6C1'
+$url32='https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_VS2022_5.23.0.1.msi'
+$checksum32='13D3C798D86727F92AF12CD9F79876AABC7420B036028FF578D9CD9BA9B0D927'
  
 $ErrorActionPreference = 'Stop'
  
