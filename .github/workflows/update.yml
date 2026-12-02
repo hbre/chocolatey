@@ -82,4 +82,5 @@ jobs:
               --body "Automatisch erzeugt vom Update-Workflow ($env:EVENT). Auto-Merge aktiv: wird nach grüner CI gemergt und danach von publish.yml veröffentlicht."
           }
 
-          gh pr merge $branch --auto --squash --delete-branch
+          # Merge-Commit statt Squash: Das Repo erlaubt nur Merge-Commits.
+          gh pr merge $branch --auto --merge --delete-branch
