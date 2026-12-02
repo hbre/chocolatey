@@ -334,27 +334,22 @@ Install-ChocolateyPackage @packageArgs
             return null;
         }
 
+        private const string S3BaseUrl = "https://s3.amazonaws.com/downloads.ncrunch.net/";
+
+        // The vendor site links to /download/start?file=NCrunch_<name>_<version>.msi, which
+        // redirects to the S3 bucket. Older pages linked to S3 directly. Both contain the file
+        // name, so extract that and build the S3 URL from it.
         public static Uri GetDownloadLink(string homepageContent, string vsNameDownloadPage)
         {
-            // Pattern for S3 Download
-            var pattern = @"https:\/\/s3.amazonaws.com\/downloads.ncrunch.net\/NCrunch_" + vsNameDownloadPage +
-                          @"_(\d+).(\d+).\d+.(\d+).msi";
+            var pattern =
+                "NCrunch_" + Regex.Escape(vsNameDownloadPage) + @"_\d+\.\d+\.\d+\.\d+\.msi";
 
-            // Pattern for Direct Download from Vendor Site
-            // var pattern =
-            //     @"http:\/\/downloads.ncrunch.net/NCrunch_"
-            //     + vsNameDownloadPage
-            //     + @"_(\d+).(\d+).\d+.(\d+).msi";
-
-            var re = new Regex(pattern);
-            var match = re.Match(homepageContent);
+            var match = new Regex(pattern).Match(homepageContent);
 
             if (match.Success)
-                return new Uri(match.ToString());
+                return new Uri(S3BaseUrl + match.Value);
 
-            Log.Error(
-                "Cant find download-link for " + vsNameDownloadPage + " in " + homepageContent
-            );
+            Log.Error("Cant find download-link for " + vsNameDownloadPage);
 
             return null;
         }
