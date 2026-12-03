@@ -1,8 +1,8 @@
 ﻿$ErrorActionPreference = 'Stop'
 
 $packageName='ncrunch-gridnodeserver'
-$url32='https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_GridNodeServer_5.24.0.11.msi'
-$checksum32='2AB2B4556D4F2B1C248F9E59DDC5CA0D27A868A28A076ABE8C330B2E829DB831'
+$url32='https://s3.amazonaws.com/downloads.ncrunch.net/NCrunch_GridNodeServer_5.25.0.4.msi'
+$checksum32='3C1305BE822FB36C91E47B1EC5B422F550C4D02EFD4765A898CD1D3925E7F293'
  
 $ErrorActionPreference = 'Stop'
  
