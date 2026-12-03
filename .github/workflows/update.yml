@@ -21,13 +21,13 @@ jobs:
   update:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # PAT/App-Token statt GITHUB_TOKEN: nur so starten PRs, die dieser Workflow öffnet,
           # die CI-Workflows (ci.yml) und Auto-Merge wirken auf sie.
           token: ${{ secrets.UPDATER_TOKEN }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
