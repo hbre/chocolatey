@@ -10,17 +10,58 @@ on:
 permissions:
   contents: read
 
+# Laufende PR-Pipelines abbrechen, wenn ein neuer Commit gepusht wird.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate:
-    # Name dieses Jobs als Required Status Check in den Branch-Protection-Regeln von main eintragen.
-    name: validate
-    runs-on: windows-latest
+  # Ermittelt, ob sich Code, Pakete oder Workflows geändert haben.
+  # Nur dann läuft der teure Windows-Job „validate“. Reine Doku-/Konfig-Änderungen
+  # (z. B. Markdown, dependabot.yml) werden auf Ubuntu in Sekunden geprüft.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - id: filter
+        shell: bash
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          # Neuer Branch: „before“ ist 0000… -> alles prüfen.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE"..."$HEAD")
+          echo "$files"
+          if echo "$files" | grep -qE '^(updater|updater\.tests|ncrunch-[^/]+)/|^chocolatey\.sln$|^\.github/workflows/'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Keine relevanten Änderungen – validate wird übersprungen."
+          fi
+
+  validate:
+    # Name dieses Jobs als Required Status Check in den Branch-Protection-Regeln von main eintragen.
+    # Übersprungene Jobs (if: false) gelten für Required Checks als erfolgreich.
+    name: validate
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
