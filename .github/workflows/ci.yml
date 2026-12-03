@@ -10,15 +10,15 @@ on:
 permissions:
   contents: read
 
-# Laufende PR-Pipelines abbrechen, wenn ein neuer Commit gepusht wird.
+# Cancel running PR pipelines when a new commit is pushed.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Ermittelt, ob sich Code, Pakete oder Workflows geändert haben.
-  # Nur dann läuft der teure Windows-Job „validate“. Reine Doku-/Konfig-Änderungen
-  # (z. B. Markdown, dependabot.yml) werden auf Ubuntu in Sekunden geprüft.
+  # Determines whether code, packages or workflows have changed.
+  # Only then does the expensive Windows job "validate" run. Pure docs/config changes
+  # (e.g. Markdown, dependabot.yml) are checked on Ubuntu within seconds.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -35,7 +35,7 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
         run: |
-          # Neuer Branch: „before“ ist 0000… -> alles prüfen.
+          # New branch: "before" is 0000… -> check everything.
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -46,12 +46,12 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Keine relevanten Änderungen – validate wird übersprungen."
+            echo "No relevant changes – skipping validate."
           fi
 
   validate:
-    # Name dieses Jobs als Required Status Check in den Branch-Protection-Regeln von main eintragen.
-    # Übersprungene Jobs (if: false) gelten für Required Checks als erfolgreich.
+    # Add this job's name as a required status check in the branch protection rules for main.
+    # Skipped jobs (if: false) count as successful for required checks.
     name: validate
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -78,28 +78,28 @@ jobs:
           $ErrorActionPreference = 'Stop'
           git fetch origin main
           $nuspecs = git diff --name-only "origin/main...HEAD" -- 'ncrunch-*/*.nuspec'
-          if (-not $nuspecs) { Write-Host 'Keine Paketänderungen.'; exit 0 }
+          if (-not $nuspecs) { Write-Host 'No package changes.'; exit 0 }
 
           foreach ($nuspec in $nuspecs) {
             $dir = Split-Path $nuspec -Parent
             $ps1 = Join-Path $dir 'tools/chocolateyInstall.ps1'
             Write-Host "== $dir"
 
-            # 1. Paket muss bauen.
+            # 1. Package must build.
             choco pack $nuspec --outputdirectory $env:RUNNER_TEMP
             if ($LASTEXITCODE -ne 0) { throw "choco pack fehlgeschlagen: $nuspec" }
 
-            # 2. Install-Script muss syntaktisch gültig sein.
+            # 2. Install script must be syntactically valid.
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $ps1).Path, [ref]$null, [ref]$errors) | Out-Null
-            if ($errors) { throw "Parse-Fehler in $ps1 : $($errors -join '; ')" }
+            if ($errors) { throw "Parse error in $ps1 : $($errors -join '; ')" }
 
-            # 3. Der Checksum im Script muss zur MSI-Datei passen.
+            # 3. The checksum in the script must match the MSI file.
             $url = ([regex]::Match((Get-Content $ps1 -Raw), "\`$url32='([^']+)'")).Groups[1].Value
             $sum = ([regex]::Match((Get-Content $ps1 -Raw), "\`$checksum32='([^']+)'")).Groups[1].Value
             $msi = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileName($url))
             Invoke-WebRequest -Uri $url -OutFile $msi
             $actual = (Get-FileHash $msi -Algorithm SHA256).Hash
-            if ($actual -ne $sum) { throw "Checksum-Mismatch für $url : erwartet $sum, tatsächlich $actual" }
+            if ($actual -ne $sum) { throw "Checksum mismatch for $url : expected $sum, actual $actual" }
             Write-Host "OK: $url"
           }

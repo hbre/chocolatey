@@ -50,7 +50,7 @@ Three workflows, no direct pushes to `main`:
 ## Language
 
 - Commit messages, pull request titles and descriptions, and PR review comments are in English.
-- Log messages and some code comments are in German (`Aktuelle Version`, `Fehler`). Keep new log messages consistent with that.
+- Log messages and code comments are in English. Keep new ones in English too.
 
 ## Gotchas
 

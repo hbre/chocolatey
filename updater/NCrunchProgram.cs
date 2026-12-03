@@ -8,7 +8,7 @@ namespace updater
         public string MarketingName { get; set; }
         public string DownloadName { get; set; }
 
-        // Erste NCrunch-Version, die diese Edition nicht mehr anbietet (null = immer verfügbar).
+        // First NCrunch version that no longer offers this edition (null = always available).
         public string RemovedIn { get; set; }
     }
 }

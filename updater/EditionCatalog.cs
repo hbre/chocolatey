@@ -7,8 +7,8 @@ using System.Text.Json;
 
 namespace updater
 {
-    // Liest die NCrunch-Editionen aus editions.json (eingebettete Ressource).
-    // Neue Visual-Studio-Jahre werden dort eingetragen, nicht im Code.
+    // Reads the NCrunch editions from editions.json (embedded resource).
+    // New Visual Studio years are added there, not in code.
     public static class EditionCatalog
     {
         private const string ResourceName = "editions.json";
@@ -26,13 +26,13 @@ namespace updater
         {
             using var stream =
                 Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-                ?? throw new InvalidOperationException("Eingebettete Ressource fehlt: " + ResourceName);
+                ?? throw new InvalidOperationException("Embedded resource is missing: " + ResourceName);
             using var reader = new StreamReader(stream);
 
             var entries = JsonSerializer.Deserialize<List<Entry>>(
                 reader.ReadToEnd(),
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-            ) ?? throw new InvalidDataException(ResourceName + " ist leer");
+            ) ?? throw new InvalidDataException(ResourceName + " is empty");
 
             return entries
                 .Select(e => new NCrunchProgram

@@ -14,7 +14,7 @@ name: "CodeQL"
 on:
   push:
     branches: [ main ]
-    # Reine Doku- und Paketänderungen enthalten keinen C#-Code, der analysiert werden müsste.
+    # Pure docs and package changes contain no C# code that would need to be analyzed.
     paths-ignore: [ '**/*.md', 'ncrunch-*/**', '.github/dependabot.yml' ]
   pull_request:
     # The branches below must be a subset of the branches above
