@@ -2,11 +2,11 @@ name: Update packages
 
 on:
   schedule:
-    - cron: '30 5 * * *' # täglich 05:30 UTC
+    - cron: '30 5 * * *' # daily at 05:30 UTC
   workflow_dispatch:
     inputs:
       version:
-        description: 'NCrunch-Version (Major.Minor, z.B. 5.24). Leer = neueste Version von der Startseite.'
+        description: 'NCrunch version (Major.Minor, e.g. 5.24). Empty = latest version from the homepage.'
         required: false
         default: ''
 
@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # PAT/App-Token statt GITHUB_TOKEN: nur so starten PRs, die dieser Workflow öffnet,
-          # die CI-Workflows (ci.yml) und Auto-Merge wirken auf sie.
+          # PAT/App token instead of GITHUB_TOKEN: only then do PRs opened by this workflow start
+          # the CI workflows (ci.yml) and auto-merge apply to them.
           token: ${{ secrets.UPDATER_TOKEN }}
 
       - uses: actions/setup-dotnet@v4
@@ -38,7 +38,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:VERSION) {
-            Write-Host "Erzwungene Version: $env:VERSION"
+            Write-Host "Forced version: $env:VERSION"
             dotnet run --project updater/updater.csproj -- --version $env:VERSION
           } else {
             dotnet run --project updater/updater.csproj
@@ -54,12 +54,12 @@ jobs:
           $paths = @('ncrunch-*/*.nuspec', 'ncrunch-*/tools/chocolateyInstall.ps1')
 
           if (-not (git status --porcelain -- $paths)) {
-            Write-Host 'Keine neuen Versionen gefunden.'
+            Write-Host 'No new versions found.'
             exit 0
           }
 
-          # Die Version steht im Nuspec (z.B. 5.24.1). Der Branch wird danach benannt,
-          # damit derselbe Versionsstand immer auf denselben Branch und PR zeigt.
+          # The version is in the nuspec (e.g. 5.24.1). The branch is named after it,
+          # so the same version always maps to the same branch and PR.
           $ver = ([xml](Get-Content 'ncrunch-console/ncrunch-console.nuspec' -Raw)).package.metadata.version
           $branch = "auto/ncrunch-$ver"
           $title = "NCrunch $ver packages"
@@ -67,7 +67,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          # Branch immer frisch von main aus neu aufsetzen, damit ein Re-Run derselben Version funktioniert.
+          # Always recreate the branch fresh from main so that a re-run of the same version works.
           git switch -C $branch
           git add -- $paths
           git commit -m "$title"
@@ -77,8 +77,8 @@ jobs:
           if (-not $open) {
             gh pr create --base main --head $branch `
               --title $title `
-              --body "Automatisch erzeugt vom Update-Workflow ($env:EVENT). Auto-Merge aktiv: wird nach grüner CI gemergt und danach von publish.yml veröffentlicht."
+              --body "Generated automatically by the update workflow ($env:EVENT). Auto-merge enabled: it is merged after green CI and then published by publish.yml."
           }
 
-          # Rebase-Merge: Das Repo erlaubt kein Squash, und die Commits einzeln zu übernehmen ist gewollt.
+          # Rebase merge: the repo does not allow squash, and taking over the commits individually is intended.
           gh pr merge $branch --auto --rebase --delete-branch

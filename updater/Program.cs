@@ -26,7 +26,7 @@ namespace updater
 
                 var webSiteContent = client.CachedDownloadString(ncrunchSite);
                 var majorVersion = GetVersionOverride(args) ?? GetLatestVersion(webSiteContent);
-                Log.Information("Aktuelle Version: " + majorVersion);
+                Log.Information("Current version: " + majorVersion);
 
                 var vsVersions = EditionCatalog.Load();
                 foreach (var vsVersion in vsVersions)
@@ -45,7 +45,7 @@ namespace updater
                     if (!IsOfferedInVersion(vsVersion, majorVersion))
                     {
                         Log.Information(
-                            "Nicht verfügbar in Version " + majorVersion + ": " + vsVersion.ChocolateyPackageName
+                            "Not available in version " + majorVersion + ": " + vsVersion.ChocolateyPackageName
                         );
                         continue;
                     }
@@ -64,7 +64,7 @@ namespace updater
 
                     if (downloadLink == null)
                     {
-                        Log.Error("Fehler: Downloadlink null");
+                        Log.Error("Error: download link is null");
                         continue;
                     }
 
@@ -82,10 +82,10 @@ namespace updater
                     }
                     catch (HttpRequestException ex)
                     {
-                        // Teilweise geschriebene Datei entfernen, sonst gilt sie beim nächsten Lauf als Cache.
+                        // Remove a partially written file, otherwise the next run would treat it as a cache.
                         if (File.Exists(targetPath))
                             File.Delete(targetPath);
-                        Log.Error("Download fehlgeschlagen: {0} ({1})", downloadLink, ex.Message);
+                        Log.Error("Download failed: {0} ({1})", downloadLink, ex.Message);
                         continue;
                     }
 
@@ -93,7 +93,7 @@ namespace updater
 
                     if (sha256 == null)
                     {
-                        Log.Error("Error: Kann SHA256 nicht erkennen. ");
+                        Log.Error("Error: Could not determine SHA256.");
                         continue;
                     }
                     Log.Verbose("SHA256: " + sha256);
@@ -102,7 +102,7 @@ namespace updater
                     if (nuspecPath.nuspec == null)
                     {
                         Log.Information(
-                            "WritePackage hat keine neue Datei gebracht, d.h. kein Update nötig."
+                            "WritePackage did not produce a new file, i.e. no update is needed."
                         );
                         continue;
                     }
@@ -110,12 +110,12 @@ namespace updater
                     var nupkgPath = PackPackage(nuspecPath.nuspec);
                     if (nupkgPath == null)
                     {
-                        Log.Error("PackPackage hat kein Ergebnis gebracht.");
+                        Log.Error("PackPackage did not produce a result.");
                         continue;
                     }
 
-                    // Nur schreiben und packen. Veröffentlicht wird im publish-Workflow nach dem Merge.
-                    Log.Information("Aktualisiert: " + nuspecPath.nuspec);
+                    // Only write and pack. Publishing happens in the publish workflow after the merge.
+                    Log.Information("Updated: " + nuspecPath.nuspec);
                 }
             }
         }
@@ -292,7 +292,7 @@ Install-ChocolateyPackage @packageArgs
             return retVal.ToString();
         }
 
-        // Eine Edition gilt als verfügbar, solange die Version kleiner als "removedIn" ist (siehe editions.json).
+        // An edition is available as long as the version is lower than "removedIn" (see editions.json).
         public static bool IsOfferedInVersion(NCrunchProgram program, string version)
         {
             if (version == null || program.RemovedIn == null)
@@ -301,8 +301,8 @@ Install-ChocolateyPackage @packageArgs
             return Version.Parse(version) < Version.Parse(program.RemovedIn);
         }
 
-        // Optional: "--version 5.21" (oder "--version=5.21") statt der Version von der Startseite.
-        // Gibt null zurück, wenn keine Option angegeben ist.
+        // Optional: "--version 5.21" (or "--version=5.21") instead of the version from the homepage.
+        // Returns null if no option is given.
         public static string GetVersionOverride(string[] args)
         {
             if (args == null)
@@ -321,7 +321,7 @@ Install-ChocolateyPackage @packageArgs
 
                 if (!Regex.IsMatch(value, @"^\d+\.\d+$"))
                     throw new ArgumentException(
-                        "--version erwartet Major.Minor, z.B. 5.21 (bekommen: " + value + ")"
+                        "--version expects Major.Minor, e.g. 5.21 (got: " + value + ")"
                     );
 
                 return value;
